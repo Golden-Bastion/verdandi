@@ -30,8 +30,11 @@ fn main() {
 fn run() -> Result<(), Box<dyn Error>> {
     let mut args = env::args().skip(1);
     let output = PathBuf::from(args.next().unwrap_or_else(|| DEFAULT_OUTPUT.to_owned()));
-    let seed = args.next().map(|value| value.parse::<u64>())
-        .transpose().map_err(|_| "seed must be an unsigned 64-bit integer")?
+    let seed = args
+        .next()
+        .map(|value| value.parse::<u64>())
+        .transpose()
+        .map_err(|_| "seed must be an unsigned 64-bit integer")?
         .unwrap_or(0x5eed);
     if args.next().is_some() {
         return Err("too many arguments".into());

@@ -592,7 +592,6 @@ fn run() -> Result<(), Box<dyn Error>> {
         )?;
     }
 
-
     // Continuous environment-specific soundscapes. Keep each generator alive for the full render.
     let ambience_frames = SAMPLE_RATE as usize * AMBIENCE_SECONDS;
     for (profile, name) in [
