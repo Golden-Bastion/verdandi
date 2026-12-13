@@ -1694,3 +1694,188 @@ mod tests {
         }
     }
 }
+
+
+#[cfg(test)]
+mod ambience_and_swing_tests {
+    use super::*;
+
+    fn render<G: ProceduralGenerator>(generator: &mut G, frames: usize) -> Vec<f32> {
+        let mut output = vec![0.0; frames * 2];
+        generator.render(&mut output).unwrap();
+        output
+    }
+
+    fn bounded(samples: &[f32]) {
+        assert!(samples.iter().all(|sample| sample.is_finite()));
+        assert!(samples.iter().all(|sample| (-1.0..=1.0).contains(sample)));
+    }
+
+    #[test]
+    fn environmental_ambience_is_deterministic_across_render_blocks() {
+        let config = EnvironmentalAmbienceConfig {
+            sample_rate: 48_000,
+            profile: EnvironmentalAmbienceProfile::Woodland,
+            ..EnvironmentalAmbienceConfig::default()
+        };
+        let mut whole = EnvironmentalAmbienceGenerator::new(config, 0xA11CE).unwrap();
+        let mut split = EnvironmentalAmbienceGenerator::new(config, 0xA11CE).unwrap();
+        let expected = render(&mut whole, 48_000 * 4);
+        let mut actual = render(&mut split, 1_337);
+        actual.extend(render(&mut split, 29_111));
+        actual.extend(render(&mut split, 48_000 * 4 - 30_448));
+        assert_eq!(expected, actual);
+        bounded(&expected);
+        assert!(expected.iter().any(|sample| sample.abs() > 0.0001));
+        assert!(!whole.is_finished());
+    }
+
+    #[test]
+    fn environmental_ambience_profiles_have_distinct_bounded_output() {
+        let profiles = [
+            EnvironmentalAmbienceProfile::Stream,
+            EnvironmentalAmbienceProfile::River,
+            EnvironmentalAmbienceProfile::Waterfall,
+            EnvironmentalAmbienceProfile::Shoreline,
+            EnvironmentalAmbienceProfile::Hearth,
+            EnvironmentalAmbienceProfile::Campfire,
+            EnvironmentalAmbienceProfile::Cave,
+            EnvironmentalAmbienceProfile::Woodland,
+            EnvironmentalAmbienceProfile::Meadow,
+            EnvironmentalAmbienceProfile::Settlement,
+        ];
+        let mut renders = Vec::new();
+        for profile in profiles {
+            let config = EnvironmentalAmbienceConfig {
+                sample_rate: 48_000,
+                profile,
+                ..EnvironmentalAmbienceConfig::default()
+            };
+            let mut generator = EnvironmentalAmbienceGenerator::new(config, 0x51A7).unwrap();
+            let samples = render(&mut generator, 48_000);
+            bounded(&samples);
+            assert!(samples.iter().any(|sample| sample.abs() > 0.0001));
+            renders.push(samples);
+        }
+        for left in 0..renders.len() {
+            for right in left + 1..renders.len() {
+                assert_ne!(renders[left], renders[right]);
+            }
+        }
+    }
+
+    #[test]
+    fn environmental_ambience_rejects_invalid_configuration_and_odd_output() {
+        assert!(matches!(
+            EnvironmentalAmbienceGenerator::new(
+                EnvironmentalAmbienceConfig {
+                    activity: f32::NAN,
+                    ..EnvironmentalAmbienceConfig::default()
+                },
+                0,
+            ),
+            Err(ProceduralError::InvalidParameter)
+        ));
+        assert!(matches!(
+            EnvironmentalAmbienceGenerator::new(
+                EnvironmentalAmbienceConfig {
+                    sample_rate: 1_000,
+                    ..EnvironmentalAmbienceConfig::default()
+                },
+                0,
+            ),
+            Err(ProceduralError::InvalidSampleRate)
+        ));
+        let mut generator =
+            EnvironmentalAmbienceGenerator::new(EnvironmentalAmbienceConfig::default(), 0)
+                .unwrap();
+        assert_eq!(
+            generator.render(&mut [0.0; 3]),
+            Err(ProceduralError::OutputMustContainStereoFrames)
+        );
+    }
+
+    #[test]
+    fn weapon_swing_profiles_are_deterministic_distinct_and_finite() {
+        let profiles = [
+            WeaponSwingProfile::FastSlash,
+            WeaponSwingProfile::HeavySlash,
+            WeaponSwingProfile::Thrust,
+            WeaponSwingProfile::BroadArc,
+        ];
+        let mut renders = Vec::new();
+        for profile in profiles {
+            let config = WeaponSwingConfig {
+                sample_rate: 48_000,
+                profile,
+                ..WeaponSwingConfig::default()
+            };
+            let mut first = WeaponSwingGenerator::new(config, 0xB1ADE).unwrap();
+            let mut same = WeaponSwingGenerator::new(config, 0xB1ADE).unwrap();
+            let samples = render(&mut first, 48_000);
+            assert_eq!(samples, render(&mut same, 48_000));
+            bounded(&samples);
+            assert!(first.is_finished());
+            assert!(samples.iter().any(|sample| sample.abs() > 0.0001));
+            renders.push(samples);
+        }
+        for left in 0..renders.len() {
+            for right in left + 1..renders.len() {
+                assert_ne!(renders[left], renders[right]);
+            }
+        }
+    }
+
+    #[test]
+    fn weapon_swing_is_block_deterministic_and_responds_to_mass_and_speed() {
+        let base = WeaponSwingConfig {
+            sample_rate: 48_000,
+            profile: WeaponSwingProfile::HeavySlash,
+            ..WeaponSwingConfig::default()
+        };
+        let mut whole = WeaponSwingGenerator::new(base, 0x51A9).unwrap();
+        let mut split = WeaponSwingGenerator::new(base, 0x51A9).unwrap();
+        let expected = render(&mut whole, 48_000);
+        let mut actual = render(&mut split, 997);
+        actual.extend(render(&mut split, 17_003));
+        actual.extend(render(&mut split, 30_000));
+        assert_eq!(expected, actual);
+
+        let mut light = WeaponSwingGenerator::new(WeaponSwingConfig { mass: 0.1, ..base }, 0x51A9)
+            .unwrap();
+        let mut fast = WeaponSwingGenerator::new(WeaponSwingConfig { speed: 0.98, ..base }, 0x51A9)
+            .unwrap();
+        assert_ne!(expected, render(&mut light, 48_000));
+        assert_ne!(expected, render(&mut fast, 48_000));
+        bounded(&expected);
+    }
+
+    #[test]
+    fn weapon_swing_rejects_invalid_configuration_and_odd_output() {
+        assert!(matches!(
+            WeaponSwingGenerator::new(
+                WeaponSwingConfig {
+                    mass: 1.1,
+                    ..WeaponSwingConfig::default()
+                },
+                0,
+            ),
+            Err(ProceduralError::InvalidParameter)
+        ));
+        assert!(matches!(
+            WeaponSwingGenerator::new(
+                WeaponSwingConfig {
+                    sample_rate: 1_000,
+                    ..WeaponSwingConfig::default()
+                },
+                0,
+            ),
+            Err(ProceduralError::InvalidSampleRate)
+        ));
+        let mut generator = WeaponSwingGenerator::new(WeaponSwingConfig::default(), 0).unwrap();
+        assert_eq!(
+            generator.render(&mut [0.0; 3]),
+            Err(ProceduralError::OutputMustContainStereoFrames)
+        );
+    }
+}
