@@ -1757,9 +1757,9 @@ mod ambience_and_swing_tests {
             assert!(samples.iter().any(|sample| sample.abs() > 0.0001));
             renders.push(samples);
         }
-        for left in 0..renders.len() {
-            for right in left + 1..renders.len() {
-                assert_ne!(renders[left], renders[right]);
+        for (left, samples) in renders.iter().enumerate() {
+            for other in renders.iter().skip(left + 1) {
+                assert_ne!(samples, other);
             }
         }
     }
@@ -1819,9 +1819,9 @@ mod ambience_and_swing_tests {
             assert!(samples.iter().any(|sample| sample.abs() > 0.0001));
             renders.push(samples);
         }
-        for left in 0..renders.len() {
-            for right in left + 1..renders.len() {
-                assert_ne!(renders[left], renders[right]);
+        for (left, samples) in renders.iter().enumerate() {
+            for other in renders.iter().skip(left + 1) {
+                assert_ne!(samples, other);
             }
         }
     }
