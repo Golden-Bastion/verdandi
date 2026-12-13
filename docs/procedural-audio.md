@@ -573,7 +573,7 @@ recognizable hardware detail.
 
 ## Building a procedural audition pack
 
-The `procedural_audition` and `procedural_realistic_audition` examples render the complete Retro and Realistic family sets to standalone WAV files so their profiles can be compared outside a game or audio device. They cover surface footsteps, generic impacts, all weapon-contact kinds, breakage materials, damage effects, nonverbal vocalizations, character movement, weapon handling, equipment movement, object interactions, tool actions, mechanical actions, wind, rain, environmental soundscapes, weapon swings, and environmental-acoustics comparisons.
+The `procedural_audition` and `procedural_realistic_audition` examples render the Retro and Realistic procedural sound sets to standalone WAV files. The `stinger_audition` example renders each built-in music stinger to its own WAV file. These tools let you compare the generated output outside a game or audio device. They cover surface footsteps, generic impacts, all weapon-contact kinds, breakage materials, damage effects, nonverbal vocalizations, character movement, weapon handling, equipment movement, object interactions, tool actions, mechanical actions, wind, rain, environmental soundscapes, weapon swings, and environmental-acoustics comparisons.
 
 Run it without enabling Bevy:
 
@@ -588,13 +588,13 @@ cargo run --release --no-default-features --example procedural_audition -- ./my-
 cargo run --release --no-default-features --example procedural_realistic_audition -- ./my-realistic-pack 1234
 ```
 
-The example uses 48 kHz stereo, signed 16-bit PCM WAV for every file. Finite generators are rendered until they report completion; wind, rain, and all ten environmental soundscape profiles are each rendered for five seconds using one persistent generator instance. Four non-contact weapon-swing profiles are rendered to completion. Each file gets a deterministic seed derived from the supplied base seed and its position in the export sequence. The generated README lists each file, profile, and seed.
+The procedural packs use 48 kHz stereo, signed 16-bit PCM WAV for every file. Finite generators are rendered until they report completion; wind, rain, and all ten environmental soundscape profiles are each rendered for five seconds using one persistent generator instance. Four non-contact weapon-swing profiles are rendered to completion. The stinger pack uses 44.1 kHz stereo, signed 16-bit PCM WAV and writes six five-second files to `target/stinger-audition-pack` by default. Its backing arrangement is disabled so each stinger can be heard in isolation. Each file gets a deterministic seed derived from the supplied base seed and its position in the export sequence. The generated README lists each file, profile, and seed.
 
 Generator default control values are retained, with the selected profile or representative material changed where needed to create comparisons. Files are not independently normalized, so relative output levels remain part of the audition. PCM conversion only bounds samples to the representable WAV range. The pack is a listening aid, not a declaration that any generated profile is final or acoustically approved.
 
 ## Generating continuous ambience
 
-The initial continuous generators are `WindGenerator` and `RainGenerator`. Their state persists between calls, so render successive blocks using the same generator instance.
+`WindGenerator` and `RainGenerator` provide general-purpose continuous weather beds. The Realistic-only `EnvironmentalAmbienceGenerator` adds profile-specific water, fire, cave, wildlife, and settlement soundscapes. All continuous generators retain state between calls; render successive blocks using the same generator instance.
 
 ```rust
 use verdandi::prelude::{ProceduralGenerator, RainConfig, RainGenerator};
