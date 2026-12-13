@@ -9,12 +9,14 @@ use super::{derive_seed, validate_rate, validate_unit, Rng, TAU};
 pub use super::{
     BreakageConfig, BreakageMaterial, CharacterActionConfig, CharacterActionKind,
     CharacterVocalizationConfig, CharacterVocalizationKind, DamageEffectConfig, DamageEffectKind,
-    EquipmentMovementConfig, EquipmentMovementKind, FootstepConfig, FootstepSurface, ImpactConfig,
+    EnvironmentalAmbienceConfig, EnvironmentalAmbienceProfile, EquipmentMovementConfig,
+    EquipmentMovementKind, FootstepConfig, FootstepSurface, ImpactConfig,
     ImpactMaterial, MechanicalActionConfig, MechanicalActionKind, MechanicalActionMaterial,
     ObjectInteractionConfig, ObjectInteractionKind, ObjectInteractionMaterial, ProceduralError,
     ProceduralGenerator, RainConfig, ToolActionConfig, ToolActionKind, ToolActionMaterial,
     WeaponHandlingConfig, WeaponHandlingKind, WeaponHandlingMaterial, WeaponImpactConfig,
-    WeaponImpactKind, WindConfig, MAX_PROCEDURAL_SAMPLE_RATE, MIN_PROCEDURAL_SAMPLE_RATE,
+    WeaponImpactKind, WeaponSwingConfig, WeaponSwingProfile, WindConfig,
+    MAX_PROCEDURAL_SAMPLE_RATE, MIN_PROCEDURAL_SAMPLE_RATE,
 };
 
 /// Deterministic acoustic texture layered over an existing procedural family.
