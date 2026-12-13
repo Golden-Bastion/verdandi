@@ -15,7 +15,7 @@ use crate::sfz::{SfzInstrument, SfzSampler};
 use crate::synth::{Synth, Timbre};
 use crate::theory::{ScaleKind, Theme, ThemeOverrides, NOTE_NAMES};
 
-/// A short synthesized cue for a game event.
+/// A short synthesized cue for a reusable game event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
 pub enum MusicStinger {
@@ -23,6 +23,10 @@ pub enum MusicStinger {
     Victory = 2,
     BossReveal = 3,
     Transition = 4,
+    /// A low, descending cue for a definitive defeat.
+    Defeat = 5,
+    /// A restrained, descending cue for a tactical withdrawal.
+    Retreat = 6,
 }
 impl MusicStinger {
     fn from_request(value: u32) -> Option<Self> {
@@ -31,11 +35,13 @@ impl MusicStinger {
             2 => Some(Self::Victory),
             3 => Some(Self::BossReveal),
             4 => Some(Self::Transition),
+            5 => Some(Self::Defeat),
+            6 => Some(Self::Retreat),
             _ => None,
         }
     }
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct StingerNote {
     step: u8,
     degree: i8,
@@ -178,6 +184,75 @@ fn stinger_notes(kind: MusicStinger) -> &'static [StingerNote] {
                 octave: 1,
                 velocity: 0.62,
                 length_steps: 5,
+            },
+        ],
+        // A low descending phrase that settles on the tonic without a triumphant cadence.
+        Defeat => &[
+            StingerNote {
+                step: 0,
+                degree: 4,
+                octave: 0,
+                velocity: 0.76,
+                length_steps: 4,
+            },
+            StingerNote {
+                step: 4,
+                degree: 3,
+                octave: 0,
+                velocity: 0.68,
+                length_steps: 4,
+            },
+            StingerNote {
+                step: 8,
+                degree: 2,
+                octave: 0,
+                velocity: 0.62,
+                length_steps: 4,
+            },
+            StingerNote {
+                step: 12,
+                degree: 0,
+                octave: 0,
+                velocity: 0.56,
+                length_steps: 6,
+            },
+        ],
+        // A lighter, more spacious descent that leaves the phrase open for the continuing track.
+        Retreat => &[
+            StingerNote {
+                step: 0,
+                degree: 5,
+                octave: 1,
+                velocity: 0.62,
+                length_steps: 2,
+            },
+            StingerNote {
+                step: 3,
+                degree: 4,
+                octave: 1,
+                velocity: 0.56,
+                length_steps: 3,
+            },
+            StingerNote {
+                step: 6,
+                degree: 3,
+                octave: 1,
+                velocity: 0.52,
+                length_steps: 3,
+            },
+            StingerNote {
+                step: 10,
+                degree: 2,
+                octave: 1,
+                velocity: 0.48,
+                length_steps: 3,
+            },
+            StingerNote {
+                step: 14,
+                degree: 1,
+                octave: 1,
+                velocity: 0.44,
+                length_steps: 4,
             },
         ],
     }
@@ -957,36 +1032,69 @@ mod tests {
         assert!(out.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
     }
 
-    #[test]
-    fn stingers_are_deterministic_and_mix_over_the_track() {
-        fn render_with_stinger(kind: MusicStinger) -> Vec<f32> {
-            let cfg = MusicConfig {
-                seed: 44,
-                ..Default::default()
-            };
-            let shared = Arc::new(MusicShared::new(&cfg));
-            let mut engine = Engine::new(shared.clone(), &cfg);
-            shared.request_stinger(kind);
-            let mut out = vec![0.0; 44_100 * 4];
-            engine.render_interleaved(&mut out);
-            out
-        }
-        let first = render_with_stinger(MusicStinger::Victory);
-        let second = render_with_stinger(MusicStinger::Victory);
-        assert_eq!(first, second);
-        assert!(first.iter().any(|sample| sample.abs() > 0.01));
-        assert!(first
-            .iter()
-            .all(|sample| sample.is_finite() && sample.abs() <= 1.0));
+    fn render_with_stinger(kind: MusicStinger) -> Vec<f32> {
+        let cfg = MusicConfig {
+            seed: 44,
+            ..Default::default()
+        };
+        let shared = Arc::new(MusicShared::new(&cfg));
+        let mut engine = Engine::new(shared.clone(), &cfg);
+        shared.request_stinger(kind);
+        let mut out = vec![0.0; 44_100 * 4];
+        engine.render_interleaved(&mut out);
+        out
     }
 
     #[test]
-    fn stinger_patterns_have_notes() {
+    fn stingers_are_deterministic_and_mix_over_the_track() {
         for kind in [
             MusicStinger::CombatStart,
             MusicStinger::Victory,
             MusicStinger::BossReveal,
             MusicStinger::Transition,
+            MusicStinger::Defeat,
+            MusicStinger::Retreat,
+        ] {
+            let first = render_with_stinger(kind);
+            let second = render_with_stinger(kind);
+            assert_eq!(first, second, "{kind:?} must render deterministically");
+            assert!(first.iter().any(|sample| sample.abs() > 0.01));
+            assert!(first
+                .iter()
+                .all(|sample| sample.is_finite() && sample.abs() <= 1.0));
+        }
+        assert_ne!(
+            render_with_stinger(MusicStinger::Defeat),
+            render_with_stinger(MusicStinger::Retreat)
+        );
+    }
+
+    #[test]
+    fn stinger_requests_decode_all_stable_discriminants() {
+        for (value, expected) in [
+            (1, MusicStinger::CombatStart),
+            (2, MusicStinger::Victory),
+            (3, MusicStinger::BossReveal),
+            (4, MusicStinger::Transition),
+            (5, MusicStinger::Defeat),
+            (6, MusicStinger::Retreat),
+        ] {
+            assert_eq!(MusicStinger::from_request(value), Some(expected));
+            assert_eq!(expected as u32, value);
+        }
+        assert_eq!(MusicStinger::from_request(0), None);
+        assert_eq!(MusicStinger::from_request(7), None);
+    }
+
+    #[test]
+    fn stinger_patterns_have_distinct_bounded_note_sequences() {
+        for kind in [
+            MusicStinger::CombatStart,
+            MusicStinger::Victory,
+            MusicStinger::BossReveal,
+            MusicStinger::Transition,
+            MusicStinger::Defeat,
+            MusicStinger::Retreat,
         ] {
             let notes = stinger_notes(kind);
             assert!(!notes.is_empty());
@@ -994,6 +1102,46 @@ mod tests {
                 .iter()
                 .all(|note| note.step < 18 && (0..=2).contains(&note.octave)));
         }
+        assert_ne!(
+            stinger_notes(MusicStinger::Defeat),
+            stinger_notes(MusicStinger::Retreat)
+        );
+        assert_eq!(
+            stinger_notes(MusicStinger::Defeat).last().unwrap().degree,
+            0
+        );
+        assert_eq!(
+            stinger_notes(MusicStinger::Retreat).last().unwrap().degree,
+            1
+        );
+    }
+
+    #[test]
+    fn a_new_stinger_replaces_the_active_pattern() {
+        let cfg = MusicConfig::default();
+        let shared = Arc::new(MusicShared::new(&cfg));
+        let mut engine = Engine::new(shared.clone(), &cfg);
+        shared.request_stinger(MusicStinger::Victory);
+        engine.render_frame();
+        assert_eq!(engine.active_stinger, Some(MusicStinger::Victory));
+        for _ in 0..2_000 {
+            engine.render_frame();
+        }
+        shared.request_stinger(MusicStinger::Defeat);
+        engine.render_frame();
+        assert_eq!(engine.active_stinger, Some(MusicStinger::Defeat));
+        assert_eq!(engine.stinger_step, 1);
+    }
+
+    #[test]
+    fn latest_queued_stinger_request_wins() {
+        let cfg = MusicConfig::default();
+        let shared = Arc::new(MusicShared::new(&cfg));
+        let mut engine = Engine::new(shared.clone(), &cfg);
+        shared.request_stinger(MusicStinger::Defeat);
+        shared.request_stinger(MusicStinger::Retreat);
+        engine.render_frame();
+        assert_eq!(engine.active_stinger, Some(MusicStinger::Retreat));
     }
 
     #[test]

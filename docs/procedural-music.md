@@ -122,7 +122,7 @@ The control methods behave as follows:
 - **set_seed(seed):** queues a new seed for the next four-bar loop boundary.
 - **set_preset(preset, pace):** queues a style change for the next bar, then crossfades over two seconds.
 - **set_preset_immediate(preset, pace):** starts that two-second crossfade as soon as the audio callback processes the request.
-- **play_stinger(kind):** plays a short synthesized cue over the continuing music. The available cues are CombatStart, Victory, BossReveal, and Transition. A newer cue replaces a cue that is still playing.
+- **play_stinger(kind):** plays a short synthesized cue over the continuing music. The available cues are CombatStart, Victory, BossReveal, Transition, Defeat, and Retreat. Defeat uses a low descending phrase with a settled ending; Retreat uses a lighter, more spacious descent. Both are distinct musical outcomes rather than aliases. A newer cue replaces the active pattern; already-triggered synthesized notes may finish their bounded release tails.
 - **pause()** and **resume():** pause and resume musical transport without advancing the position while paused.
 - **set_volume(gain):** immediately sets master music gain.
 - **fade_to(gain, duration):** linearly fades master music gain. A new fade request replaces the active fade from its current gain.
@@ -134,3 +134,23 @@ Music gain covers the music engine's output, including stingers and preset cross
 Seeded composition is a core contract. Verdandi derives separate random streams for theme selection and per-layer/per-loop choices so that unrelated layer activity does not casually perturb another layer's random sequence. A layer may repeat, mutate, or regenerate its pattern at a four-bar loop boundary. Seed changes are also applied at a loop boundary.
 
 Determinism applies to musical decisions for the same configuration. It does not make different host decoders, output devices, sample libraries, or user-side processing equivalent.
+
+
+### Outcome stingers
+
+Use the outcome-specific cues directly from gameplay systems:
+
+~~~rust
+use bevy::prelude::Res;
+use verdandi::prelude::{AudioController, MusicStinger};
+
+fn on_player_defeated(audio: Res<AudioController>) {
+    audio.play_stinger(MusicStinger::Defeat);
+}
+
+fn on_player_retreats(audio: Res<AudioController>) {
+    audio.play_stinger(MusicStinger::Retreat);
+}
+~~~
+
+Stinger requests are deterministic for the same theme and request sequence. They are rendered by the engine's dedicated stinger synthesizer over the continuing track. The synthesizer retains its fixed voice capacity; replacing a pattern does not create another playback engine, and notes already triggered can complete their short release tails. Verdandi does not define application-specific defeat or retreat events—the host decides when to request each cue.
