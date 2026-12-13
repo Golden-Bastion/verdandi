@@ -15,14 +15,14 @@ For a Bevy application, the default dependency enables the plugin:
 
 ~~~toml
 [dependencies]
-verdandi = "0.9"
+verdandi = "0.10"
 ~~~
 
 For a custom host that does not use Bevy, disable default features:
 
 ~~~toml
 [dependencies]
-verdandi = { version = "0.9", default-features = false }
+verdandi = { version = "0.10", default-features = false }
 ~~~
 
 If your application already depends on Bevy, use the Bevy integration guide and keep the Bevy version aligned with Verdandi's Bevy 0.20 target.
@@ -96,13 +96,25 @@ cargo run --release --features demo --example demo -- 1234 ethereal
 
 The demo supports seed changes, layer toggles, manual/automatic intensity, and pause. On Linux, Bevy's native audio/window dependencies may need to be installed according to the Bevy platform setup instructions.
 
+Generate the full Realistic sound audition pack, including all ten environment profiles and four weapon-swing profiles:
+
+~~~sh
+cargo run --release --no-default-features --example procedural_realistic_audition
+~~~
+
+Render all six built-in music stingers as separate WAV files:
+
+~~~sh
+cargo run --release --no-default-features --example stinger_audition
+~~~
+
 Audition an external SFZ patch to a WAV file:
 
 ~~~sh
 cargo run --release --no-default-features --example sfz_audition -- /path/to/instrument.sfz audition.wav
 ~~~
 
-The [SFZ guide](sfz-instruments.md) explains sample-root handling and the supported subset.
+The [SFZ guide](sfz-instruments.md) explains sample-root handling and the supported subset. The [procedural audio guide](procedural-audio.md) documents the complete generator families and controls; [sound effects and ambience](sound-effects.md) explains how to connect decoded external assets to playback.
 
 ## What to read next
 

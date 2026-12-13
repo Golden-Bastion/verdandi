@@ -138,6 +138,78 @@ fn make_gravel_footstep(seed: u64) -> Result<Arc<AudioClip>, Box<dyn std::error:
 Surface profiles are stylized sound-design starting points, not recordings or physical contact simulations. The host decides which surface applies, and may continue using recorded footsteps for distinctive footwear, movement styles, or highly realistic material detail.
 
 
+## Generating environmental soundscapes
+
+Use `EnvironmentalAmbienceGenerator` for continuous water, fire, cave, wildlife, and settlement beds. A profile selects the broad acoustic character; `activity` controls the rate of sparse events, while `brightness` and `intensity` shape the output. Available profiles are Stream, River, Waterfall, Shoreline, Hearth, Campfire, Cave, Woodland, Meadow, and Settlement.
+
+~~~rust
+use verdandi::prelude::{
+    EnvironmentalAmbienceConfig, EnvironmentalAmbienceGenerator,
+    EnvironmentalAmbienceProfile, ProceduralGenerator,
+};
+
+let mut stream = EnvironmentalAmbienceGenerator::new(
+    EnvironmentalAmbienceConfig {
+        sample_rate: 48_000,
+        profile: EnvironmentalAmbienceProfile::Stream,
+        ..EnvironmentalAmbienceConfig::default()
+    },
+    0x5100,
+)?;
+
+let mut woodland = EnvironmentalAmbienceGenerator::new(
+    EnvironmentalAmbienceConfig {
+        sample_rate: 48_000,
+        profile: EnvironmentalAmbienceProfile::Woodland,
+        activity: 0.35,
+        ..EnvironmentalAmbienceConfig::default()
+    },
+    0x5101,
+)?;
+
+// Allocate these buffers once on the host's audio worker.
+let mut stream_block = vec![0.0; 512 * 2];
+let mut woodland_block = vec![0.0; 512 * 2];
+let mut mixed_block = vec![0.0; 512 * 2];
+
+stream.render(&mut stream_block)?;
+woodland.render(&mut woodland_block)?;
+for ((mixed, water), wildlife) in mixed_block
+    .iter_mut()
+    .zip(&stream_block)
+    .zip(&woodland_block)
+{
+    *mixed = (water * 0.72 + wildlife * 0.38).clamp(-1.0, 1.0);
+}
+~~~
+
+Keep each generator alive across blocks so its noise filters, event voices, and seeded random stream remain continuous. Each ambience source has exactly 12 fixed event voices and scans that bounded pool once per output frame; event activity changes how often voices are started, not the amount of per-frame voice work. The example allocates its scratch buffers once; do not allocate them inside the worker's render loop. Submit the mixed output through the existing streaming API with `SoundCategory::Ambience`. See [bounded streaming](sound-effects.md#long-audio-bounded-streaming) for stream creation and partial-write handling.
+
+Settlement profiles synthesize distant, nonverbal activity only; they do not generate intelligible speech. These soundscapes are stylized procedural beds, not field recordings or physically accurate simulations. Combine them with host-provided recordings when a location needs recognizable species, machinery, crowds, or other specific identities.
+
+## Generating weapon swings
+
+Use `WeaponSwingGenerator` for the sound of a weapon moving through air before contact. `WeaponSwingProfile` provides FastSlash, HeavySlash, Thrust, and BroadArc profiles. `mass` and `speed` alter the movement body and duration; `intensity` controls the final level.
+
+~~~rust
+use verdandi::prelude::{
+    ProceduralGenerator, WeaponSwingConfig, WeaponSwingGenerator, WeaponSwingProfile,
+};
+
+let config = WeaponSwingConfig {
+    sample_rate: 48_000,
+    profile: WeaponSwingProfile::HeavySlash,
+    mass: 0.85,
+    speed: 0.7,
+    ..WeaponSwingConfig::default()
+};
+let mut swing = WeaponSwingGenerator::new(config, 0x51A9)?;
+let mut pcm = vec![0.0; 48_000 * 2];
+swing.render(&mut pcm)?;
+~~~
+
+A swing is not a hit. If the host determines that the attack connects, schedule the appropriate `WeaponImpactGenerator` separately. A miss plays only the swing. Verdandi does not infer hit resolution, weapon identity, attack names, or combo rules.
+
 ## Generating a weapon impact
 
 Use `WeaponImpactGenerator` for a strike, blade clash, parry, block, projectile impact, shield bash, armor strike, or projectile deflection. Its material profile shapes the transient and resonant body; force and intensity control the contact's weight and output level. The seed provides repeatable variation.
@@ -501,7 +573,7 @@ recognizable hardware detail.
 
 ## Building a procedural audition pack
 
-The `procedural_audition` and `procedural_realistic_audition` examples render the complete Retro and Realistic family sets to standalone WAV files so their profiles can be compared outside a game or audio device. They cover surface footsteps, generic impacts, all weapon-contact kinds, breakage materials, damage effects, nonverbal vocalizations, character movement, weapon handling, equipment movement, object interactions, tool actions, mechanical actions, wind, and rain.
+The `procedural_audition` and `procedural_realistic_audition` examples render the Retro and Realistic procedural sound sets to standalone WAV files. The `stinger_audition` example renders each built-in music stinger to its own WAV file. These tools let you compare the generated output outside a game or audio device. They cover surface footsteps, generic impacts, all weapon-contact kinds, breakage materials, damage effects, nonverbal vocalizations, character movement, weapon handling, equipment movement, object interactions, tool actions, mechanical actions, wind, rain, environmental soundscapes, weapon swings, and environmental-acoustics comparisons.
 
 Run it without enabling Bevy:
 
@@ -516,13 +588,13 @@ cargo run --release --no-default-features --example procedural_audition -- ./my-
 cargo run --release --no-default-features --example procedural_realistic_audition -- ./my-realistic-pack 1234
 ```
 
-The example uses 48 kHz stereo, signed 16-bit PCM WAV for every file. Finite generators are rendered until they report completion; wind and rain are each rendered for five seconds using one persistent generator instance. Each file gets a deterministic seed derived from the supplied base seed and its position in the export sequence. The generated README lists each file, profile, and seed.
+The procedural packs use 48 kHz stereo, signed 16-bit PCM WAV for every file. Finite generators are rendered until they report completion; wind, rain, and all ten environmental soundscape profiles are each rendered for five seconds using one persistent generator instance. Four non-contact weapon-swing profiles are rendered to completion. The stinger pack uses 44.1 kHz stereo, signed 16-bit PCM WAV and writes six five-second files to `target/stinger-audition-pack` by default. Its backing arrangement is disabled so each stinger can be heard in isolation. Each file gets a deterministic seed derived from the supplied base seed and its position in the export sequence. The generated README lists each file, profile, and seed.
 
 Generator default control values are retained, with the selected profile or representative material changed where needed to create comparisons. Files are not independently normalized, so relative output levels remain part of the audition. PCM conversion only bounds samples to the representable WAV range. The pack is a listening aid, not a declaration that any generated profile is final or acoustically approved.
 
 ## Generating continuous ambience
 
-The initial continuous generators are `WindGenerator` and `RainGenerator`. Their state persists between calls, so render successive blocks using the same generator instance.
+`WindGenerator` and `RainGenerator` provide general-purpose continuous weather beds. The Realistic-only `EnvironmentalAmbienceGenerator` adds profile-specific water, fire, cave, wildlife, and settlement soundscapes. All continuous generators retain state between calls; render successive blocks using the same generator instance.
 
 ```rust
 use verdandi::prelude::{ProceduralGenerator, RainConfig, RainGenerator};
@@ -535,6 +607,10 @@ rain.render(&mut block)?;
 ```
 
 To play the generated blocks, create a `StreamBuffer` at the same sample rate, then write each rendered block using its `StreamWriter`. The producer must handle partial writes and backpressure without blocking the audio callback. Keep the writer and stream handle alive according to the stream lifecycle described in [sound effects and ambience](sound-effects.md).
+
+## Choosing between procedural output and external recordings
+
+Procedural generators are useful when the game needs deterministic variation, parameterized effects, small asset footprints, or fallback sounds. Use external recordings when a sound needs a recognizable performance, a specific creature/actor, detailed machinery, or a location-specific identity. Verdandi does not force one approach: both can be submitted to the same sound mixer after the host prepares the external audio as decoded PCM. The host remains responsible for asset loading, decoding, licensing, caching, and streaming.
 
 ## Rendering contract
 
@@ -567,8 +643,10 @@ Generation is not intended to run in the playback callback. Although rendering i
 | `MechanicalActionGenerator` | Finite | intensity, force, weight, speed, mechanism material, action kind |
 | `WindGenerator` | Continuous | intensity, brightness |
 | `RainGenerator` | Continuous | density, brightness, intensity |
+| `EnvironmentalAmbienceGenerator` (Realistic) | Continuous | profile, activity, brightness, intensity |
+| `WeaponSwingGenerator` (Realistic) | Finite | profile, mass, speed, intensity |
 
-Each family is available through both `procedural::retro` and `procedural::realistic`. These are sound-design building blocks, not a closed catalogue of supported effects. The first expansion now covers nonverbal voice fallback, specialized combat contacts, generic tool actions, and common hinge/lock mechanisms. Further specialized assets or event profiles should be added where real integration needs justify them. Shared controls should express useful sound-design properties such as material, force, size, resonance, intensity, and deterministic variation where appropriate. The Retro set is intentionally stylized. The Realistic set adds material-shaped cues and acoustic texture, but does not claim physically accurate simulation.
+Existing generator families retain their Retro and Realistic variants. The additional environmental ambience and weapon-swing generators are Realistic-only APIs. These are sound-design building blocks, not a closed catalogue of supported effects. The first expansion now covers nonverbal voice fallback, specialized combat contacts, generic tool actions, and common hinge/lock mechanisms. Further specialized assets or event profiles should be added where real integration needs justify them. Shared controls should express useful sound-design properties such as material, force, size, resonance, intensity, and deterministic variation where appropriate. The Retro set is intentionally stylized. The Realistic set adds material-shaped cues and acoustic texture, but does not claim physically accurate simulation.
 
 
 ## Application independence

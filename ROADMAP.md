@@ -137,6 +137,9 @@ Status: **In progress**
 - [ ] Check preset transitions, stingers, pause/resume, and concurrent notes with sampled voices.
 - [ ] Verify offline WAV rendering works with both procedural-only and sample-enabled configurations.
 - [x] Document user-supplied SFZ setup, supported formats, opcode limitations, and procedural fallback.
+- [x] Expand the Realistic audition pack with all ten environmental ambience profiles and four non-contact weapon-swing profiles.
+- [x] Add a standalone WAV audition tool for all six built-in music stingers.
+- [x] Document the external sound-pack integration boundary: host-owned loading/decoding/licensing with Verdandi-owned decoded-PCM playback and streaming.
 - [ ] Document memory/resource usage and validate the rendered output against the real libraries.
 - [ ] Update examples so individual instruments and musical layers can be rendered for listening tests.
 - [ ] Update the crate version according to SemVer if public API, dependency, or distribution changes warrant it.
@@ -195,6 +198,7 @@ Status: **In progress**
 
 - [x] Add a dedicated engine-independent procedural sound module with caller-buffer stereo rendering.
 - [x] Add deterministic wind and rain ambience generators.
+- [x] Add deterministic continuous water, fire, cave, wildlife, and nonverbal settlement ambience profiles with fixed event voices and block-continuous rendering (issue #45).
 - [x] Add deterministic one-shot footstep and generic impact generators.
 - [x] Add surface-specific footstep profiles for dirt, grass, gravel, wood, stone, metal, shallow water, and snow while preserving the generic footstep constructor.
 - [x] Add weapon-contact generation for strikes, blade clashes, parries, and blocks with material, force, and intensity controls.
@@ -227,6 +231,8 @@ Status: **In progress**
 ## Game-audio direction
 
 - [x] Add distinct deterministic defeat and retreat music stingers while preserving existing stingers and bounded replacement playback (issue #47).
+
+- [x] Add deterministic non-contact weapon swing profiles for fast/heavy slashes, thrusts, and broad arcs, separate from contact generation (issue #46).
 
 Verdandi is a reusable game-audio engine, not a generic audio toolkit that avoids gameplay concepts. Its public API may expose reusable concepts such as weapon impacts and clashes, shield bashes, armor hits, projectile deflections, material response, footsteps, nonverbal character vocalizations, blood-splatter and blunt-trauma effects, breakage, tools, hinges, latches, locks, and mechanisms. These are library-level sound-design concepts; a consuming game remains responsible for deciding when they occur and how they relate to its entities, combat rules, world, and content catalogue.
 

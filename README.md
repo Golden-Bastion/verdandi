@@ -82,6 +82,12 @@ Generate the matching Realistic sound-set pack:
 cargo run --release --no-default-features --example procedural_realistic_audition
 ~~~
 
+Render the six built-in music stingers as separate WAV files:
+
+~~~sh
+cargo run --release --no-default-features --example stinger_audition
+~~~
+
 Both examples accept an output directory and deterministic base seed. Their default directories are target/retro-audition-pack and target/realistic-audition-pack:
 
 ~~~sh

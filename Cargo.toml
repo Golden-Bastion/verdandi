@@ -49,6 +49,9 @@ name = "procedural_audition"
 name = "procedural_realistic_audition"
 
 [[example]]
+name = "stinger_audition"
+
+[[example]]
 name = "demo"
 required-features = ["demo"]
 

@@ -18,7 +18,7 @@ Verdandi is a reusable Rust game-audio engine for deterministic procedural music
 ## Reference material
 
 - [Rust API reference](https://docs.rs/verdandi/latest/verdandi/) for every public module, type, and method.
-- [Repository examples](../examples/) for the interactive demo, offline WAV renderer, Retro and Realistic procedural audition packs, and SFZ audition tool.
+- [Repository examples](../examples/) for the interactive demo, offline WAV renderer, Retro and Realistic procedural audition packs, six-stinger audition tool, and SFZ audition tool.
 - [Project roadmap](../ROADMAP.md) for planned work and current implementation boundaries.
 
 ## Supported integration choices
@@ -28,6 +28,6 @@ Verdandi is a reusable Rust game-audio engine for deterministic procedural music
 - **Procedural instruments:** work without downloaded sample libraries.
 - **Optional SFZ instruments:** load external SFZ patches and their supported WAV samples before audio rendering begins.
 
-Verdandi provides reusable gameplay sound concepts without depending on a particular game's entities, event system, or world simulation. It does not provide an asset catalogue or a general-purpose file decoder for game audio. The host owns its assets and decoding pipeline. Verdandi owns composition, procedural sound generation, prepared sample playback, mixing, stream buffering, routing, and the real-time playback rules described in these guides.
+Verdandi provides reusable gameplay sound concepts without depending on a particular game's entities, event system, or world simulation. It does not provide an asset catalogue or a general-purpose file decoder for game audio. The host owns its asset catalogue, file access, format-specific decoding, licensing, and asset lifetime. Verdandi accepts decoded resident PCM clips or decoded output-rate stream frames; it owns composition, procedural sound generation, playback, mixing, stream buffering, routing, fades, and voice limits. This is the intended integration for arbitrary external sound packs: the pack format stays in the application, while Verdandi remains the reusable playback engine.
 
 When a guide and the compiled Rust API disagree, treat the API exposed by the current crate version as authoritative and report the documentation discrepancy.

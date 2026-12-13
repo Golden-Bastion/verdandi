@@ -15,6 +15,7 @@ use verdandi::procedural::realistic::{
     CharacterActionGenerator, CharacterActionKind, CharacterVocalizationConfig,
     CharacterVocalizationGenerator, CharacterVocalizationKind, DamageEffectConfig,
     DamageEffectGenerator, DamageEffectKind, EnvironmentalAcoustics, EnvironmentalAcousticsConfig,
+    EnvironmentalAmbienceConfig, EnvironmentalAmbienceGenerator, EnvironmentalAmbienceProfile,
     EquipmentMovementConfig, EquipmentMovementGenerator, EquipmentMovementKind, FootstepConfig,
     FootstepGenerator, FootstepSurface, ImpactConfig, ImpactGenerator, ImpactMaterial,
     MechanicalActionConfig, MechanicalActionGenerator, MechanicalActionKind,
@@ -22,7 +23,8 @@ use verdandi::procedural::realistic::{
     ObjectInteractionKind, ObjectInteractionMaterial, ProceduralGenerator, RainConfig,
     RainGenerator, ToolActionConfig, ToolActionGenerator, ToolActionKind, ToolActionMaterial,
     WeaponHandlingConfig, WeaponHandlingGenerator, WeaponHandlingKind, WeaponImpactConfig,
-    WeaponImpactGenerator, WeaponImpactKind, WindConfig, WindGenerator,
+    WeaponImpactGenerator, WeaponImpactKind, WeaponSwingConfig, WeaponSwingGenerator,
+    WeaponSwingProfile, WindConfig, WindGenerator,
 };
 
 const SAMPLE_RATE: u32 = 48_000;
@@ -536,6 +538,91 @@ fn run() -> Result<(), Box<dyn Error>> {
         Some(ambience_frames),
     )?;
 
+    // Additional continuous soundscapes use one persistent generator for the full render.
+    for (profile, name) in [
+        (EnvironmentalAmbienceProfile::Stream, "stream"),
+        (EnvironmentalAmbienceProfile::River, "river"),
+        (EnvironmentalAmbienceProfile::Waterfall, "waterfall"),
+        (EnvironmentalAmbienceProfile::Shoreline, "shoreline"),
+        (EnvironmentalAmbienceProfile::Hearth, "hearth"),
+        (EnvironmentalAmbienceProfile::Campfire, "campfire"),
+        (EnvironmentalAmbienceProfile::Cave, "cave"),
+        (EnvironmentalAmbienceProfile::Woodland, "woodland"),
+        (EnvironmentalAmbienceProfile::Meadow, "meadow"),
+        (EnvironmentalAmbienceProfile::Settlement, "settlement"),
+    ] {
+        let seed = next_seed(base_seed, &mut sample_index);
+        let config = EnvironmentalAmbienceConfig {
+            sample_rate: SAMPLE_RATE,
+            profile,
+            ..EnvironmentalAmbienceConfig::default()
+        };
+        let mut generator = EnvironmentalAmbienceGenerator::new(config, seed)?;
+        pack.write_sample(
+            "ambience",
+            &format!("{name}-5s"),
+            &format!("{profile:?} (five-second continuous render)"),
+            seed,
+            &mut generator,
+            Some(ambience_frames),
+        )?;
+    }
+
+    // Weapon swings are non-contact sounds; a connecting hit uses a separate impact generator.
+    for (profile, name) in [
+        (WeaponSwingProfile::FastSlash, "fast-slash"),
+        (WeaponSwingProfile::HeavySlash, "heavy-slash"),
+        (WeaponSwingProfile::Thrust, "thrust"),
+        (WeaponSwingProfile::BroadArc, "broad-arc"),
+    ] {
+        let seed = next_seed(base_seed, &mut sample_index);
+        let config = WeaponSwingConfig {
+            sample_rate: SAMPLE_RATE,
+            profile,
+            ..WeaponSwingConfig::default()
+        };
+        let mut generator = WeaponSwingGenerator::new(config, seed)?;
+        pack.write_sample(
+            "weapon-swings",
+            name,
+            &format!("{profile:?} (non-contact air displacement)"),
+            seed,
+            &mut generator,
+            None,
+        )?;
+    }
+
+    // Continuous environment-specific soundscapes. Keep each generator alive for the full render.
+    let ambience_frames = SAMPLE_RATE as usize * AMBIENCE_SECONDS;
+    for (profile, name) in [
+        (EnvironmentalAmbienceProfile::Stream, "stream"),
+        (EnvironmentalAmbienceProfile::River, "river"),
+        (EnvironmentalAmbienceProfile::Waterfall, "waterfall"),
+        (EnvironmentalAmbienceProfile::Shoreline, "shoreline"),
+        (EnvironmentalAmbienceProfile::Hearth, "hearth"),
+        (EnvironmentalAmbienceProfile::Campfire, "campfire"),
+        (EnvironmentalAmbienceProfile::Cave, "cave"),
+        (EnvironmentalAmbienceProfile::Woodland, "woodland"),
+        (EnvironmentalAmbienceProfile::Meadow, "meadow"),
+        (EnvironmentalAmbienceProfile::Settlement, "settlement"),
+    ] {
+        let seed = next_seed(base_seed, &mut sample_index);
+        let config = EnvironmentalAmbienceConfig {
+            sample_rate: SAMPLE_RATE,
+            profile,
+            ..EnvironmentalAmbienceConfig::default()
+        };
+        let mut generator = EnvironmentalAmbienceGenerator::new(config, seed)?;
+        pack.write_sample(
+            "environmental-ambience",
+            name,
+            &format!("{profile:?} (five-second continuous render)"),
+            seed,
+            &mut generator,
+            Some(ambience_frames),
+        )?;
+    }
+
     let sample_count = pack.finish()?;
     println!(
         "Rendered {sample_count} WAV files to {}",
@@ -566,7 +653,8 @@ impl<'a> PackWriter<'a> {
                  Generated by procedural_realistic_audition.\n\n\
                  - Format: 48,000 Hz, stereo, signed 16-bit PCM WAV\n\
                  - Finite sounds: rendered until the generator reports completion\n\
-                 - Wind and rain: five seconds each, rendered from one persistent generator instance\n\
+                 - Continuous wind, rain, and environmental soundscapes: five seconds each, rendered from one persistent generator instance\n\
+                 - Weapon swings: finite non-contact sounds; contact remains a separate weapon-impact family\n\
                  - Seed: each file uses the base seed plus its stable position in the export sequence\n\
                  - Levels: generator defaults are retained; files are not independently normalized\n\
                  - Conversion: samples are only bounded to the WAV PCM range when encoded\n\n\
