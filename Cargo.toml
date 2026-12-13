@@ -1,6 +1,6 @@
 [package]
 name = "verdandi"
-version = "0.9.0"
+version = "0.10.0"
 edition = "2021"
 license = "Apache-2.0"
 authors = ["right-ward"]
@@ -47,6 +47,9 @@ name = "procedural_audition"
 
 [[example]]
 name = "procedural_realistic_audition"
+
+[[example]]
+name = "stinger_audition"
 
 [[example]]
 name = "demo"
