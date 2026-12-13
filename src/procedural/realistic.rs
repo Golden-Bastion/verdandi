@@ -934,6 +934,269 @@ fn pulse(value: f32, center: f32, width: f32) -> f32 {
     (-distance * distance * 4.0).exp()
 }
 
+
+/// Fixed-capacity event voice used by continuous environmental soundscapes.
+#[derive(Clone, Copy)]
+struct AmbienceEvent {
+    age: f32,
+    duration: f32,
+    amplitude: f32,
+    phase: f32,
+    phase_step: f32,
+    pan: f32,
+}
+
+impl AmbienceEvent {
+    const SILENT: Self = Self {
+        age: 1.0,
+        duration: 1.0,
+        amplitude: 0.0,
+        phase: 0.0,
+        phase_step: 0.0,
+        pan: 0.0,
+    };
+
+    #[inline]
+    fn tick(&mut self) -> f32 {
+        if self.age >= self.duration {
+            return 0.0;
+        }
+        let progress = self.age / self.duration;
+        let envelope = (1.0 - progress).powi(2);
+        let sample = self.amplitude * envelope * (TAU * self.phase).sin();
+        self.phase = (self.phase + self.phase_step).rem_euclid(1.0);
+        self.age += 1.0;
+        sample
+    }
+}
+
+const AMBIENCE_EVENT_VOICES: usize = 12;
+
+/// Deterministic continuous ambience source for reusable natural and settlement soundscapes.
+///
+/// One generator can run indefinitely and retains its filter, event, and random state across
+/// arbitrary render blocks. Its event pool and per-sample work are fixed and bounded. Settlement
+/// activity is deliberately nonverbal; it does not synthesize intelligible speech.
+pub struct EnvironmentalAmbienceGenerator {
+    config: EnvironmentalAmbienceConfig,
+    rng: Rng,
+    low_left: f32,
+    low_right: f32,
+    slow_phase: f32,
+    events: [AmbienceEvent; AMBIENCE_EVENT_VOICES],
+    next_event: usize,
+}
+
+impl EnvironmentalAmbienceGenerator {
+    /// Construct a continuous environmental soundscape with an independent seeded stream.
+    pub fn new(
+        config: EnvironmentalAmbienceConfig,
+        seed: u64,
+    ) -> Result<Self, ProceduralError> {
+        validate_rate(config.sample_rate)?;
+        validate_unit(config.intensity)?;
+        validate_unit(config.activity)?;
+        validate_unit(config.brightness)?;
+        Ok(Self {
+            config,
+            rng: Rng::new(derive_seed(seed, 0x454E_5641, config.profile as u64)),
+            low_left: 0.0,
+            low_right: 0.0,
+            slow_phase: (derive_seed(seed, 0x454E_5642, 0) as f32 / u64::MAX as f32) * TAU,
+            events: [AmbienceEvent::SILENT; AMBIENCE_EVENT_VOICES],
+            next_event: 0,
+        })
+    }
+
+    fn profile_parameters(&self) -> (f32, f32, f32, f32, f32, f32, f32) {
+        // low-pass coefficient, event rate/sec, event frequency range, event decay,
+        // continuous noise level, event level, slow modulation rate.
+        match self.config.profile {
+            EnvironmentalAmbienceProfile::Stream => (0.035, 1.8, 520.0, 2_600.0, 0.11, 0.12, 0.035),
+            EnvironmentalAmbienceProfile::River => (0.055, 1.1, 240.0, 1_700.0, 0.16, 0.11, 0.021),
+            EnvironmentalAmbienceProfile::Waterfall => (0.085, 0.55, 180.0, 1_100.0, 0.23, 0.08, 0.012),
+            EnvironmentalAmbienceProfile::Shoreline => (0.045, 0.9, 360.0, 2_100.0, 0.13, 0.13, 0.018),
+            EnvironmentalAmbienceProfile::Hearth => (0.022, 3.8, 140.0, 1_100.0, 0.075, 0.20, 0.09),
+            EnvironmentalAmbienceProfile::Campfire => (0.032, 6.5, 220.0, 2_200.0, 0.10, 0.24, 0.14),
+            EnvironmentalAmbienceProfile::Cave => (0.012, 0.65, 180.0, 780.0, 0.035, 0.15, 0.008),
+            EnvironmentalAmbienceProfile::Woodland => (0.018, 0.32, 1_200.0, 3_800.0, 0.025, 0.17, 0.006),
+            EnvironmentalAmbienceProfile::Meadow => (0.024, 0.48, 1_500.0, 4_200.0, 0.022, 0.15, 0.004),
+            EnvironmentalAmbienceProfile::Settlement => (0.028, 1.25, 280.0, 1_900.0, 0.045, 0.13, 0.015),
+        }
+    }
+
+    #[inline]
+    fn schedule_event(&mut self, frequency_low: f32, frequency_high: f32, decay: f32, gain: f32) {
+        let event = &mut self.events[self.next_event];
+        let sample_rate = self.config.sample_rate as f32;
+        let frequency = frequency_low + self.rng.next_f32() * (frequency_high - frequency_low);
+        let duration = decay * (0.55 + self.rng.next_f32() * 0.9);
+        event.age = 0.0;
+        event.duration = (duration * sample_rate).max(1.0);
+        event.amplitude = gain * (0.45 + self.rng.next_f32() * 0.55);
+        event.phase = self.rng.next_f32();
+        event.phase_step = frequency / sample_rate;
+        event.pan = self.rng.next_f32() * 2.0 - 1.0;
+        self.next_event = (self.next_event + 1) % AMBIENCE_EVENT_VOICES;
+    }
+}
+
+impl ProceduralGenerator for EnvironmentalAmbienceGenerator {
+    fn render(&mut self, output: &mut [f32]) -> Result<(), ProceduralError> {
+        super::validate_output(output)?;
+        let (coefficient, event_rate, frequency_low, frequency_high, decay, noise_gain, modulation_rate) =
+            self.profile_parameters();
+        let sample_rate = self.config.sample_rate as f32;
+        let event_probability = self.config.activity * event_rate / sample_rate;
+        let brightness = self.config.brightness;
+        let intensity = self.config.intensity;
+        let (frames, _) = output.as_chunks_mut::<2>();
+
+        for frame in frames {
+            let noise_left = self.rng.next_f32() * 2.0 - 1.0;
+            let noise_right = self.rng.next_f32() * 2.0 - 1.0;
+            self.low_left += coefficient * (noise_left - self.low_left);
+            self.low_right += coefficient * (noise_right - self.low_right);
+            self.slow_phase =
+                (self.slow_phase + TAU * modulation_rate / sample_rate).rem_euclid(TAU);
+            let swell = 0.78 + 0.22 * (self.slow_phase.sin() * 0.5 + 0.5);
+
+            if self.rng.next_f32() < event_probability {
+                let event_gain = match self.config.profile {
+                    EnvironmentalAmbienceProfile::Stream
+                    | EnvironmentalAmbienceProfile::River
+                    | EnvironmentalAmbienceProfile::Shoreline => noise_gain * 1.8,
+                    EnvironmentalAmbienceProfile::Waterfall => noise_gain * 0.8,
+                    EnvironmentalAmbienceProfile::Hearth
+                    | EnvironmentalAmbienceProfile::Campfire => noise_gain * 2.8,
+                    EnvironmentalAmbienceProfile::Cave => noise_gain * 2.1,
+                    EnvironmentalAmbienceProfile::Woodland
+                    | EnvironmentalAmbienceProfile::Meadow => noise_gain * 3.0,
+                    EnvironmentalAmbienceProfile::Settlement => noise_gain * 2.2,
+                };
+                self.schedule_event(
+                    frequency_low,
+                    frequency_high * (0.65 + brightness * 0.7),
+                    decay,
+                    event_gain,
+                );
+            }
+
+            let mut event_left = 0.0;
+            let mut event_right = 0.0;
+            for event in &mut self.events {
+                let sample = event.tick();
+                let left_gain = (1.0 - event.pan) * 0.5;
+                let right_gain = (1.0 + event.pan) * 0.5;
+                event_left += sample * left_gain;
+                event_right += sample * right_gain;
+            }
+
+            let high_left = noise_left - self.low_left;
+            let high_right = noise_right - self.low_right;
+            let (low_gain, high_gain) = match self.config.profile {
+                EnvironmentalAmbienceProfile::Stream => (0.38, 0.34 + brightness * 0.26),
+                EnvironmentalAmbienceProfile::River => (0.52, 0.25 + brightness * 0.2),
+                EnvironmentalAmbienceProfile::Waterfall => (0.42, 0.42 + brightness * 0.24),
+                EnvironmentalAmbienceProfile::Shoreline => (0.30, 0.38 + brightness * 0.25),
+                EnvironmentalAmbienceProfile::Hearth => (0.40, 0.14 + brightness * 0.16),
+                EnvironmentalAmbienceProfile::Campfire => (0.28, 0.25 + brightness * 0.25),
+                EnvironmentalAmbienceProfile::Cave => (0.64, 0.06 + brightness * 0.07),
+                EnvironmentalAmbienceProfile::Woodland => (0.16, 0.08 + brightness * 0.12),
+                EnvironmentalAmbienceProfile::Meadow => (0.10, 0.08 + brightness * 0.1),
+                EnvironmentalAmbienceProfile::Settlement => (0.46, 0.10 + brightness * 0.12),
+            };
+            let bed_left = (self.low_left * low_gain + high_left * high_gain) * noise_gain;
+            let bed_right = (self.low_right * low_gain + high_right * high_gain) * noise_gain;
+            frame[0] = ((bed_left * swell + event_left) * intensity).clamp(-1.0, 1.0);
+            frame[1] = ((bed_right * swell + event_right) * intensity).clamp(-1.0, 1.0);
+        }
+        Ok(())
+    }
+}
+
+/// Deterministic one-shot generator for a weapon moving through air without contact.
+///
+/// The host should schedule a separate impact generator if the swing connects. This generator
+/// never produces contact, hit-resolution, or combo semantics.
+pub struct WeaponSwingGenerator {
+    config: WeaponSwingConfig,
+    position: u32,
+    total: u32,
+    rng: Rng,
+    low_state: f32,
+    phase: f32,
+}
+
+impl WeaponSwingGenerator {
+    /// Construct a non-contact weapon swing with a repeatable seed.
+    pub fn new(config: WeaponSwingConfig, seed: u64) -> Result<Self, ProceduralError> {
+        validate_rate(config.sample_rate)?;
+        validate_unit(config.intensity)?;
+        validate_unit(config.mass)?;
+        validate_unit(config.speed)?;
+        let (base_duration, _, _, _, _, _) = swing_profile(config.profile);
+        let mass_scale = 0.82 + config.mass * 0.38;
+        let speed_scale = 1.18 - config.speed * 0.52;
+        let duration = base_duration * mass_scale * speed_scale;
+        let total = (config.sample_rate as f32 * duration).round().max(1.0) as u32;
+        Ok(Self {
+            config,
+            position: 0,
+            total,
+            rng: Rng::new(derive_seed(seed, 0x5357_494E, config.profile as u64)),
+            low_state: 0.0,
+            phase: (derive_seed(seed, 0x5357_4950, 0) as f32 / u64::MAX as f32),
+        })
+    }
+}
+
+fn swing_profile(profile: WeaponSwingProfile) -> (f32, f32, f32, f32, f32, f32) {
+    // duration, start frequency, end frequency, air gain, body gain, low-pass coefficient.
+    match profile {
+        WeaponSwingProfile::FastSlash => (0.31, 2_400.0, 720.0, 0.58, 0.11, 0.18),
+        WeaponSwingProfile::HeavySlash => (0.56, 780.0, 240.0, 0.36, 0.34, 0.075),
+        WeaponSwingProfile::Thrust => (0.24, 3_200.0, 1_050.0, 0.72, 0.06, 0.22),
+        WeaponSwingProfile::BroadArc => (0.48, 1_650.0, 430.0, 0.64, 0.16, 0.12),
+    }
+}
+
+impl ProceduralGenerator for WeaponSwingGenerator {
+    fn render(&mut self, output: &mut [f32]) -> Result<(), ProceduralError> {
+        super::validate_output(output)?;
+        let (base_duration, start_frequency, end_frequency, air_gain, body_gain, low_coefficient) =
+            swing_profile(self.config.profile);
+        let _ = base_duration;
+        let sample_rate = self.config.sample_rate as f32;
+        let (frames, _) = output.as_chunks_mut::<2>();
+        for frame in frames {
+            let progress = (self.position as f32 / self.total as f32).clamp(0.0, 1.0);
+            let noise = self.rng.next_f32() * 2.0 - 1.0;
+            self.low_state += low_coefficient * (noise - self.low_state);
+            let air = noise - self.low_state;
+            let frequency = start_frequency + (end_frequency - start_frequency) * progress;
+            self.phase = (self.phase + frequency / sample_rate).rem_euclid(1.0);
+            let tone = (TAU * self.phase).sin();
+            let attack = (progress * 7.0).min(1.0);
+            let release = (1.0 - progress).max(0.0);
+            let envelope = attack * release * (0.72 + 0.28 * (TAU * progress).sin().abs());
+            let mass = 0.72 + self.config.mass * 0.62;
+            let speed = 0.65 + self.config.speed * 0.7;
+            let body = (self.low_state * 0.68 + tone * 0.32) * body_gain * mass;
+            let sample = ((air * air_gain * speed + body) * envelope * self.config.intensity)
+                .clamp(-1.0, 1.0);
+            frame[0] = sample;
+            frame[1] = sample;
+            self.position = self.position.saturating_add(1);
+        }
+        Ok(())
+    }
+
+    fn is_finished(&self) -> bool {
+        self.position >= self.total
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
