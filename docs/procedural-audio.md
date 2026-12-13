@@ -183,7 +183,7 @@ for ((mixed, water), wildlife) in mixed_block
 }
 ~~~
 
-Keep each generator alive across blocks so its noise filters, event voices, and seeded random stream remain continuous. The example allocates its scratch buffers once; do not allocate them inside the worker's render loop. Submit the mixed output through the existing streaming API with `SoundCategory::Ambience`. See [bounded streaming](sound-effects.md#long-audio-bounded-streaming) for stream creation and partial-write handling.
+Keep each generator alive across blocks so its noise filters, event voices, and seeded random stream remain continuous. Each ambience source has exactly 12 fixed event voices and scans that bounded pool once per output frame; event activity changes how often voices are started, not the amount of per-frame voice work. The example allocates its scratch buffers once; do not allocate them inside the worker's render loop. Submit the mixed output through the existing streaming API with `SoundCategory::Ambience`. See [bounded streaming](sound-effects.md#long-audio-bounded-streaming) for stream creation and partial-write handling.
 
 Settlement profiles synthesize distant, nonverbal activity only; they do not generate intelligible speech. These soundscapes are stylized procedural beds, not field recordings or physically accurate simulations. Combine them with host-provided recordings when a location needs recognizable species, machinery, crowds, or other specific identities.
 
