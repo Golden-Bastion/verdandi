@@ -137,6 +137,9 @@ Status: **In progress**
 - [ ] Check preset transitions, stingers, pause/resume, and concurrent notes with sampled voices.
 - [ ] Verify offline WAV rendering works with both procedural-only and sample-enabled configurations.
 - [x] Document user-supplied SFZ setup, supported formats, opcode limitations, and procedural fallback.
+- [x] Expand the Realistic audition pack with all ten environmental ambience profiles and four non-contact weapon-swing profiles.
+- [x] Add a standalone WAV audition tool for all six built-in music stingers.
+- [x] Document the external sound-pack integration boundary: host-owned loading/decoding/licensing with Verdandi-owned decoded-PCM playback and streaming.
 - [ ] Document memory/resource usage and validate the rendered output against the real libraries.
 - [ ] Update examples so individual instruments and musical layers can be rendered for listening tests.
 - [ ] Update the crate version according to SemVer if public API, dependency, or distribution changes warrant it.
