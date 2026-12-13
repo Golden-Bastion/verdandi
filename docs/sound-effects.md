@@ -44,6 +44,63 @@ fn play_footstep(
 
 Resident clips may use a sample rate different from the mixer output rate; the mixer linearly resamples them during playback. Retain an owning **Arc<AudioClip>** in the host's asset catalogue while a clip may be queued or playing. This keeps the final sample-buffer release away from the render callback.
 
+## Use an external sound pack
+
+Verdandi deliberately does not impose a sound-pack format or own the application's asset catalogue. This lets a game use WAV files, OGG/Opus assets, platform asset bundles, downloaded content, or its own packed format without coupling Verdandi to those choices.
+
+The host performs these steps:
+
+1. Obtain the asset and verify its licence for the intended game/distribution.
+2. Resolve the file through the host's asset system.
+3. Decode it on a loading or worker thread into finite mono/stereo floating-point PCM.
+4. Create and retain an `Arc<AudioClip>` using the decoded sample rate and channel count.
+5. Submit the clip to the appropriate category and keep the owning handle in the host's asset catalogue.
+
+The following adapter shows the boundary. `decode_sound_pack_entry` is intentionally a host function: implement it with the decoder and asset system your application already uses.
+
+~~~rust
+use std::sync::Arc;
+use verdandi::prelude::{AudioClip, AudioController, SoundCategory, SoundCommandError};
+
+struct DecodedAudio {
+    sample_rate: u32,
+    channels: u16,
+    samples: Vec<f32>,
+}
+
+// Implement this using the host's chosen pack reader and audio decoder.
+// It must run outside the real-time audio callback.
+fn decode_sound_pack_entry(
+    pack_path: &str,
+    asset_name: &str,
+) -> Result<DecodedAudio, Box<dyn std::error::Error>> {
+    todo!("read the pack entry and decode it to interleaved f32 PCM")
+}
+
+fn load_pack_clip(
+    pack_path: &str,
+    asset_name: &str,
+) -> Result<Arc<AudioClip>, Box<dyn std::error::Error>> {
+    let decoded = decode_sound_pack_entry(pack_path, asset_name)?;
+    Ok(Arc::new(AudioClip::from_samples(
+        decoded.sample_rate,
+        decoded.channels,
+        decoded.samples,
+    )?))
+}
+
+fn play_pack_effect(
+    audio: &AudioController,
+    clip: &Arc<AudioClip>,
+) -> Result<(), SoundCommandError> {
+    audio.play_one_shot(clip.clone(), SoundCategory::Effects, 1.0)
+}
+~~~
+
+The example's decoder is a placeholder because Verdandi intentionally does not select or bundle a general-purpose decoder. The decoded sample vector must contain complete frames (one float per mono frame or two interleaved floats per stereo frame), finite values, and at least one frame. Resident clips may have a different sample rate from the mixer; Verdandi resamples them during playback. The host should cache clips rather than decode the same asset on every event.
+
+For long or continuously produced assets, use the streaming API below instead of creating a very large resident clip. A streamed source must be decoded and resampled by the host worker to the mixer's exact sample rate before writing.
+
 ## One-shots and keyed loops
 
 ~~~rust
