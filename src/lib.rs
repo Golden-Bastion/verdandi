@@ -33,7 +33,10 @@ pub mod prelude {
         Engine, InstrumentConfig, MusicConfig, MusicShared, MusicStatus, MusicStinger,
     };
     pub use crate::preset::{MusicPace, MusicPreset};
-    pub use crate::procedural::realistic::{EnvironmentalAcoustics, EnvironmentalAcousticsConfig};
+    pub use crate::procedural::realistic::{
+        EnvironmentalAcoustics, EnvironmentalAcousticsConfig, EnvironmentalAmbienceGenerator,
+        WeaponSwingGenerator,
+    };
     pub use crate::procedural::{realistic, retro};
     pub use crate::procedural::{
         BreakageConfig, BreakageGenerator, BreakageMaterial, CharacterActionConfig,
@@ -44,10 +47,12 @@ pub mod prelude {
         FootstepSurface, ImpactConfig, ImpactGenerator, ImpactMaterial, MechanicalActionConfig,
         MechanicalActionGenerator, MechanicalActionKind, MechanicalActionMaterial,
         ObjectInteractionConfig, ObjectInteractionGenerator, ObjectInteractionKind,
-        ObjectInteractionMaterial, ProceduralError, ProceduralGenerator, RainConfig, RainGenerator,
+        ObjectInteractionMaterial, EnvironmentalAmbienceConfig, EnvironmentalAmbienceProfile,
+        ProceduralError, ProceduralGenerator, RainConfig, RainGenerator,
         ToolActionConfig, ToolActionGenerator, ToolActionKind, ToolActionMaterial,
         WeaponHandlingConfig, WeaponHandlingGenerator, WeaponHandlingKind, WeaponHandlingMaterial,
-        WeaponImpactConfig, WeaponImpactGenerator, WeaponImpactKind, WindConfig, WindGenerator,
+        WeaponImpactConfig, WeaponImpactGenerator, WeaponImpactKind, WeaponSwingConfig,
+        WeaponSwingProfile, WindConfig, WindGenerator,
         MAX_PROCEDURAL_SAMPLE_RATE, MIN_PROCEDURAL_SAMPLE_RATE,
     };
     pub use crate::sfz::{
