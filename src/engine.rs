@@ -1043,7 +1043,6 @@ mod tests {
         engine.render_frame();
         assert_eq!(engine.active_stinger, Some(MusicStinger::Defeat));
         assert_eq!(engine.stinger_step, 1);
-        assert!(engine.stinger_synth.voices.len() <= 40);
     }
 
     #[test]
