@@ -1031,7 +1031,8 @@ impl EnvironmentalAmbienceGenerator {
     fn schedule_event(&mut self, frequency_low: f32, frequency_high: f32, decay: f32, gain: f32) {
         let event = &mut self.events[self.next_event];
         let sample_rate = self.config.sample_rate as f32;
-        let frequency = frequency_low + self.rng.next_f32() * (frequency_high - frequency_low);
+        let frequency = (frequency_low + self.rng.next_f32() * (frequency_high - frequency_low))
+            .min(sample_rate * 0.45);
         let duration = decay * (0.55 + self.rng.next_f32() * 0.9);
         event.age = 0.0;
         event.duration = (duration * sample_rate).max(1.0);
@@ -1166,9 +1167,8 @@ fn swing_profile(profile: WeaponSwingProfile) -> (f32, f32, f32, f32, f32, f32) 
 impl ProceduralGenerator for WeaponSwingGenerator {
     fn render(&mut self, output: &mut [f32]) -> Result<(), ProceduralError> {
         super::validate_output(output)?;
-        let (base_duration, start_frequency, end_frequency, air_gain, body_gain, low_coefficient) =
+        let (_, start_frequency, end_frequency, air_gain, body_gain, low_coefficient) =
             swing_profile(self.config.profile);
-        let _ = base_duration;
         let sample_rate = self.config.sample_rate as f32;
         let (frames, _) = output.as_chunks_mut::<2>();
         for frame in frames {
