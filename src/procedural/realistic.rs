@@ -10,8 +10,8 @@ pub use super::{
     BreakageConfig, BreakageMaterial, CharacterActionConfig, CharacterActionKind,
     CharacterVocalizationConfig, CharacterVocalizationKind, DamageEffectConfig, DamageEffectKind,
     EnvironmentalAmbienceConfig, EnvironmentalAmbienceProfile, EquipmentMovementConfig,
-    EquipmentMovementKind, FootstepConfig, FootstepSurface, ImpactConfig,
-    ImpactMaterial, MechanicalActionConfig, MechanicalActionKind, MechanicalActionMaterial,
+    EquipmentMovementKind, FootstepConfig, FootstepSurface, ImpactConfig, ImpactMaterial,
+    MechanicalActionConfig, MechanicalActionKind, MechanicalActionMaterial,
     ObjectInteractionConfig, ObjectInteractionKind, ObjectInteractionMaterial, ProceduralError,
     ProceduralGenerator, RainConfig, ToolActionConfig, ToolActionKind, ToolActionMaterial,
     WeaponHandlingConfig, WeaponHandlingKind, WeaponHandlingMaterial, WeaponImpactConfig,
@@ -936,7 +936,6 @@ fn pulse(value: f32, center: f32, width: f32) -> f32 {
     (-distance * distance * 4.0).exp()
 }
 
-
 /// Fixed-capacity event voice used by continuous environmental soundscapes.
 #[derive(Clone, Copy)]
 struct AmbienceEvent {
@@ -991,10 +990,7 @@ pub struct EnvironmentalAmbienceGenerator {
 
 impl EnvironmentalAmbienceGenerator {
     /// Construct a continuous environmental soundscape with an independent seeded stream.
-    pub fn new(
-        config: EnvironmentalAmbienceConfig,
-        seed: u64,
-    ) -> Result<Self, ProceduralError> {
+    pub fn new(config: EnvironmentalAmbienceConfig, seed: u64) -> Result<Self, ProceduralError> {
         validate_rate(config.sample_rate)?;
         validate_unit(config.intensity)?;
         validate_unit(config.activity)?;
@@ -1016,14 +1012,26 @@ impl EnvironmentalAmbienceGenerator {
         match self.config.profile {
             EnvironmentalAmbienceProfile::Stream => (0.035, 1.8, 520.0, 2_600.0, 0.11, 0.12, 0.035),
             EnvironmentalAmbienceProfile::River => (0.055, 1.1, 240.0, 1_700.0, 0.16, 0.11, 0.021),
-            EnvironmentalAmbienceProfile::Waterfall => (0.085, 0.55, 180.0, 1_100.0, 0.23, 0.08, 0.012),
-            EnvironmentalAmbienceProfile::Shoreline => (0.045, 0.9, 360.0, 2_100.0, 0.13, 0.13, 0.018),
+            EnvironmentalAmbienceProfile::Waterfall => {
+                (0.085, 0.55, 180.0, 1_100.0, 0.23, 0.08, 0.012)
+            }
+            EnvironmentalAmbienceProfile::Shoreline => {
+                (0.045, 0.9, 360.0, 2_100.0, 0.13, 0.13, 0.018)
+            }
             EnvironmentalAmbienceProfile::Hearth => (0.022, 3.8, 140.0, 1_100.0, 0.075, 0.20, 0.09),
-            EnvironmentalAmbienceProfile::Campfire => (0.032, 6.5, 220.0, 2_200.0, 0.10, 0.24, 0.14),
+            EnvironmentalAmbienceProfile::Campfire => {
+                (0.032, 6.5, 220.0, 2_200.0, 0.10, 0.24, 0.14)
+            }
             EnvironmentalAmbienceProfile::Cave => (0.012, 0.65, 180.0, 780.0, 0.035, 0.15, 0.008),
-            EnvironmentalAmbienceProfile::Woodland => (0.018, 0.32, 1_200.0, 3_800.0, 0.025, 0.17, 0.006),
-            EnvironmentalAmbienceProfile::Meadow => (0.024, 0.48, 1_500.0, 4_200.0, 0.022, 0.15, 0.004),
-            EnvironmentalAmbienceProfile::Settlement => (0.028, 1.25, 280.0, 1_900.0, 0.045, 0.13, 0.015),
+            EnvironmentalAmbienceProfile::Woodland => {
+                (0.018, 0.32, 1_200.0, 3_800.0, 0.025, 0.17, 0.006)
+            }
+            EnvironmentalAmbienceProfile::Meadow => {
+                (0.024, 0.48, 1_500.0, 4_200.0, 0.022, 0.15, 0.004)
+            }
+            EnvironmentalAmbienceProfile::Settlement => {
+                (0.028, 1.25, 280.0, 1_900.0, 0.045, 0.13, 0.015)
+            }
         }
     }
 
@@ -1047,8 +1055,15 @@ impl EnvironmentalAmbienceGenerator {
 impl ProceduralGenerator for EnvironmentalAmbienceGenerator {
     fn render(&mut self, output: &mut [f32]) -> Result<(), ProceduralError> {
         super::validate_output(output)?;
-        let (coefficient, event_rate, frequency_low, frequency_high, decay, noise_gain, modulation_rate) =
-            self.profile_parameters();
+        let (
+            coefficient,
+            event_rate,
+            frequency_low,
+            frequency_high,
+            decay,
+            noise_gain,
+            modulation_rate,
+        ) = self.profile_parameters();
         let sample_rate = self.config.sample_rate as f32;
         let event_probability = self.config.activity * event_rate / sample_rate;
         let brightness = self.config.brightness;
@@ -1695,7 +1710,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod ambience_and_swing_tests {
     use super::*;
@@ -1787,8 +1801,7 @@ mod ambience_and_swing_tests {
             Err(ProceduralError::InvalidSampleRate)
         ));
         let mut generator =
-            EnvironmentalAmbienceGenerator::new(EnvironmentalAmbienceConfig::default(), 0)
-                .unwrap();
+            EnvironmentalAmbienceGenerator::new(EnvironmentalAmbienceConfig::default(), 0).unwrap();
         assert_eq!(
             generator.render(&mut [0.0; 3]),
             Err(ProceduralError::OutputMustContainStereoFrames)
@@ -1841,10 +1854,16 @@ mod ambience_and_swing_tests {
         actual.extend(render(&mut split, 30_000));
         assert_eq!(expected, actual);
 
-        let mut light = WeaponSwingGenerator::new(WeaponSwingConfig { mass: 0.1, ..base }, 0x51A9)
-            .unwrap();
-        let mut fast = WeaponSwingGenerator::new(WeaponSwingConfig { speed: 0.98, ..base }, 0x51A9)
-            .unwrap();
+        let mut light =
+            WeaponSwingGenerator::new(WeaponSwingConfig { mass: 0.1, ..base }, 0x51A9).unwrap();
+        let mut fast = WeaponSwingGenerator::new(
+            WeaponSwingConfig {
+                speed: 0.98,
+                ..base
+            },
+            0x51A9,
+        )
+        .unwrap();
         assert_ne!(expected, render(&mut light, 48_000));
         assert_ne!(expected, render(&mut fast, 48_000));
         bounded(&expected);

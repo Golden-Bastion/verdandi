@@ -3541,7 +3541,6 @@ impl ProceduralGenerator for MechanicalActionGenerator {
     }
 }
 
-
 /// Reusable continuous environmental soundscape profiles.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EnvironmentalAmbienceProfile {
