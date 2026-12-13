@@ -138,6 +138,78 @@ fn make_gravel_footstep(seed: u64) -> Result<Arc<AudioClip>, Box<dyn std::error:
 Surface profiles are stylized sound-design starting points, not recordings or physical contact simulations. The host decides which surface applies, and may continue using recorded footsteps for distinctive footwear, movement styles, or highly realistic material detail.
 
 
+## Generating environmental soundscapes
+
+Use `EnvironmentalAmbienceGenerator` for continuous water, fire, cave, wildlife, and settlement beds. A profile selects the broad acoustic character; `activity` controls the rate of sparse events, while `brightness` and `intensity` shape the output. Available profiles are Stream, River, Waterfall, Shoreline, Hearth, Campfire, Cave, Woodland, Meadow, and Settlement.
+
+~~~rust
+use verdandi::prelude::{
+    EnvironmentalAmbienceConfig, EnvironmentalAmbienceGenerator,
+    EnvironmentalAmbienceProfile, ProceduralGenerator,
+};
+
+let mut stream = EnvironmentalAmbienceGenerator::new(
+    EnvironmentalAmbienceConfig {
+        sample_rate: 48_000,
+        profile: EnvironmentalAmbienceProfile::Stream,
+        ..EnvironmentalAmbienceConfig::default()
+    },
+    0x5100,
+)?;
+
+let mut woodland = EnvironmentalAmbienceGenerator::new(
+    EnvironmentalAmbienceConfig {
+        sample_rate: 48_000,
+        profile: EnvironmentalAmbienceProfile::Woodland,
+        activity: 0.35,
+        ..EnvironmentalAmbienceConfig::default()
+    },
+    0x5101,
+)?;
+
+// Allocate these buffers once on the host's audio worker.
+let mut stream_block = vec![0.0; 512 * 2];
+let mut woodland_block = vec![0.0; 512 * 2];
+let mut mixed_block = vec![0.0; 512 * 2];
+
+stream.render(&mut stream_block)?;
+woodland.render(&mut woodland_block)?;
+for ((mixed, water), wildlife) in mixed_block
+    .iter_mut()
+    .zip(&stream_block)
+    .zip(&woodland_block)
+{
+    *mixed = (water * 0.72 + wildlife * 0.38).clamp(-1.0, 1.0);
+}
+~~~
+
+Keep each generator alive across blocks so its noise filters, event voices, and seeded random stream remain continuous. The example allocates its scratch buffers once; do not allocate them inside the worker's render loop. Submit the mixed output through the existing streaming API with `SoundCategory::Ambience`. See [bounded streaming](sound-effects.md#long-audio-bounded-streaming) for stream creation and partial-write handling.
+
+Settlement profiles synthesize distant, nonverbal activity only; they do not generate intelligible speech. These soundscapes are stylized procedural beds, not field recordings or physically accurate simulations. Combine them with host-provided recordings when a location needs recognizable species, machinery, crowds, or other specific identities.
+
+## Generating weapon swings
+
+Use `WeaponSwingGenerator` for the sound of a weapon moving through air before contact. `WeaponSwingProfile` provides FastSlash, HeavySlash, Thrust, and BroadArc profiles. `mass` and `speed` alter the movement body and duration; `intensity` controls the final level.
+
+~~~rust
+use verdandi::prelude::{
+    ProceduralGenerator, WeaponSwingConfig, WeaponSwingGenerator, WeaponSwingProfile,
+};
+
+let config = WeaponSwingConfig {
+    sample_rate: 48_000,
+    profile: WeaponSwingProfile::HeavySlash,
+    mass: 0.85,
+    speed: 0.7,
+    ..WeaponSwingConfig::default()
+};
+let mut swing = WeaponSwingGenerator::new(config, 0x51A9)?;
+let mut pcm = vec![0.0; 48_000 * 2];
+swing.render(&mut pcm)?;
+~~~
+
+A swing is not a hit. If the host determines that the attack connects, schedule the appropriate `WeaponImpactGenerator` separately. A miss plays only the swing. Verdandi does not infer hit resolution, weapon identity, attack names, or combo rules.
+
 ## Generating a weapon impact
 
 Use `WeaponImpactGenerator` for a strike, blade clash, parry, block, projectile impact, shield bash, armor strike, or projectile deflection. Its material profile shapes the transient and resonant body; force and intensity control the contact's weight and output level. The seed provides repeatable variation.
