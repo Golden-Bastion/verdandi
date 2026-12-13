@@ -3541,6 +3541,99 @@ impl ProceduralGenerator for MechanicalActionGenerator {
     }
 }
 
+
+/// Reusable continuous environmental soundscape profiles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EnvironmentalAmbienceProfile {
+    /// Flowing small stream with bright water noise and sparse splashes.
+    Stream,
+    /// Broad river wash with a heavier low-frequency current.
+    River,
+    /// Dense waterfall noise with a strong continuous broadband bed.
+    Waterfall,
+    /// Shoreline wash with periodic receding water and small droplets.
+    Shoreline,
+    /// Enclosed hearth with low fire movement and occasional crackles.
+    Hearth,
+    /// Exposed campfire with brighter, more irregular crackles.
+    Campfire,
+    /// Sparse subterranean drips over a low resonant air bed.
+    Cave,
+    /// Sparse, nonverbal calls over a restrained natural ambience bed.
+    Woodland,
+    /// Open natural ambience with more distant calls and less low-frequency body.
+    Meadow,
+    /// Distant, nonverbal settlement activity without intelligible speech.
+    Settlement,
+}
+
+/// Controls a continuous realistic-style environmental ambience generator.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EnvironmentalAmbienceConfig {
+    /// Output sample rate in Hz.
+    pub sample_rate: u32,
+    /// Soundscape profile.
+    pub profile: EnvironmentalAmbienceProfile,
+    /// Overall output level, 0.0..=1.0.
+    pub intensity: f32,
+    /// Event activity/density, 0.0..=1.0.
+    pub activity: f32,
+    /// High-frequency content, 0.0..=1.0.
+    pub brightness: f32,
+}
+
+impl Default for EnvironmentalAmbienceConfig {
+    fn default() -> Self {
+        Self {
+            sample_rate: 44_100,
+            profile: EnvironmentalAmbienceProfile::Stream,
+            intensity: 0.65,
+            activity: 0.55,
+            brightness: 0.5,
+        }
+    }
+}
+
+/// Shape of a non-contact weapon-motion sound.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WeaponSwingProfile {
+    /// Fast, light slash with a short, bright air displacement.
+    FastSlash,
+    /// Heavy slash with a longer low-frequency body and slower movement.
+    HeavySlash,
+    /// Focused straight-line thrust with a narrow, sharp air transient.
+    Thrust,
+    /// Broad arc with a longer, sweeping high-frequency movement.
+    BroadArc,
+}
+
+/// Controls a deterministic one-shot weapon swing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WeaponSwingConfig {
+    /// Output sample rate in Hz.
+    pub sample_rate: u32,
+    /// Overall output level, 0.0..=1.0.
+    pub intensity: f32,
+    /// Normalized weapon mass, 0.0..=1.0.
+    pub mass: f32,
+    /// Normalized swing speed, 0.0..=1.0.
+    pub speed: f32,
+    /// Motion profile.
+    pub profile: WeaponSwingProfile,
+}
+
+impl Default for WeaponSwingConfig {
+    fn default() -> Self {
+        Self {
+            sample_rate: 44_100,
+            intensity: 0.8,
+            mass: 0.45,
+            speed: 0.65,
+            profile: WeaponSwingProfile::FastSlash,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
