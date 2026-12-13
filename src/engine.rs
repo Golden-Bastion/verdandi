@@ -1106,8 +1106,14 @@ mod tests {
             stinger_notes(MusicStinger::Defeat),
             stinger_notes(MusicStinger::Retreat)
         );
-        assert_eq!(stinger_notes(MusicStinger::Defeat).last().unwrap().degree, 0);
-        assert_eq!(stinger_notes(MusicStinger::Retreat).last().unwrap().degree, 1);
+        assert_eq!(
+            stinger_notes(MusicStinger::Defeat).last().unwrap().degree,
+            0
+        );
+        assert_eq!(
+            stinger_notes(MusicStinger::Retreat).last().unwrap().degree,
+            1
+        );
     }
 
     #[test]
