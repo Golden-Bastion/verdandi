@@ -10,7 +10,7 @@ use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use verdandi::prelude::{Engine, MusicConfig, MusicShared, MusicStinger};
+use verdandi::prelude::{Engine, Layer, MusicConfig, MusicShared, MusicStinger};
 
 const SAMPLE_RATE: u32 = 44_100;
 const CHANNELS: u16 = 2;
@@ -53,7 +53,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 }
 
 fn render_one(path: &Path, seed: u64, stinger: MusicStinger) -> Result<(), Box<dyn Error>> {
-    let config = MusicConfig { seed, ..MusicConfig::default() };
+    let config = MusicConfig {\n        seed,\n        layers_enabled: [false; Layer::COUNT],\n        auto_intensity: false,\n        ..MusicConfig::default()\n    };
     let shared = Arc::new(MusicShared::new(&config));
     let mut engine = Engine::new(shared.clone(), &config);
     shared.request_stinger(stinger);
