@@ -639,8 +639,10 @@ Generation is not intended to run in the playback callback. Although rendering i
 | `MechanicalActionGenerator` | Finite | intensity, force, weight, speed, mechanism material, action kind |
 | `WindGenerator` | Continuous | intensity, brightness |
 | `RainGenerator` | Continuous | density, brightness, intensity |
+| `EnvironmentalAmbienceGenerator` (Realistic) | Continuous | profile, activity, brightness, intensity |
+| `WeaponSwingGenerator` (Realistic) | Finite | profile, mass, speed, intensity |
 
-Each family is available through both `procedural::retro` and `procedural::realistic`. These are sound-design building blocks, not a closed catalogue of supported effects. The first expansion now covers nonverbal voice fallback, specialized combat contacts, generic tool actions, and common hinge/lock mechanisms. Further specialized assets or event profiles should be added where real integration needs justify them. Shared controls should express useful sound-design properties such as material, force, size, resonance, intensity, and deterministic variation where appropriate. The Retro set is intentionally stylized. The Realistic set adds material-shaped cues and acoustic texture, but does not claim physically accurate simulation.
+Existing generator families retain their Retro and Realistic variants. The additional environmental ambience and weapon-swing generators are Realistic-only APIs. These are sound-design building blocks, not a closed catalogue of supported effects. The first expansion now covers nonverbal voice fallback, specialized combat contacts, generic tool actions, and common hinge/lock mechanisms. Further specialized assets or event profiles should be added where real integration needs justify them. Shared controls should express useful sound-design properties such as material, force, size, resonance, intensity, and deterministic variation where appropriate. The Retro set is intentionally stylized. The Realistic set adds material-shaped cues and acoustic texture, but does not claim physically accurate simulation.
 
 
 ## Application independence
