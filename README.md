@@ -8,7 +8,7 @@ Music is generated at runtime by default; no recorded music library is required.
 
 - Four musical identities: Ethereal, Warbound, Orchestral, and Contemplative.
 - Layered four-bar composition, seeded theme selection, automatic or manual intensity, and per-layer controls.
-- Runtime seed and preset changes, crossfades, transport pause/resume, gain controls, and synthesized stingers.
+- Runtime seed and preset changes, crossfades, transport pause/resume, gain controls, and six synthesized stingers, including distinct defeat and retreat outcomes.
 - Optional SFZ parsing and sample playback, with procedural fallback for unmatched notes.
 - Two selectable deterministic procedural sound sets: the original retro/stylized families and realistic-style variants with material-shaped footsteps, water splashes, scabbard friction, fitting contacts, transient-driven multi-band texture, and material-tuned friction, body resonance, and contact decay for impacts, breakage, object/tool actions, and mechanisms.
 - One-shot effects, persistent keyed loops, fades, independent music/effects/ambience buses, and voice limits.
