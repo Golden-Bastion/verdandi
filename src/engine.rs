@@ -235,21 +235,21 @@ fn stinger_notes(kind: MusicStinger) -> &'static [StingerNote] {
             },
             StingerNote {
                 step: 6,
-                degree: 2,
+                degree: 3,
                 octave: 1,
                 velocity: 0.52,
                 length_steps: 3,
             },
             StingerNote {
                 step: 10,
-                degree: 1,
+                degree: 2,
                 octave: 1,
                 velocity: 0.48,
                 length_steps: 3,
             },
             StingerNote {
                 step: 14,
-                degree: 0,
+                degree: 1,
                 octave: 1,
                 velocity: 0.44,
                 length_steps: 4,
@@ -1106,6 +1106,8 @@ mod tests {
             stinger_notes(MusicStinger::Defeat),
             stinger_notes(MusicStinger::Retreat)
         );
+        assert_eq!(stinger_notes(MusicStinger::Defeat).last().unwrap().degree, 0);
+        assert_eq!(stinger_notes(MusicStinger::Retreat).last().unwrap().degree, 1);
     }
 
     #[test]
