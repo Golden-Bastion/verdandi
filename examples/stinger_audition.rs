@@ -53,7 +53,12 @@ fn run() -> Result<(), Box<dyn Error>> {
 }
 
 fn render_one(path: &Path, seed: u64, stinger: MusicStinger) -> Result<(), Box<dyn Error>> {
-    let config = MusicConfig {\n        seed,\n        layers_enabled: [false; Layer::COUNT],\n        auto_intensity: false,\n        ..MusicConfig::default()\n    };
+    let config = MusicConfig {
+        seed,
+        layers_enabled: [false; Layer::COUNT],
+        auto_intensity: false,
+        ..MusicConfig::default()
+    };
     let shared = Arc::new(MusicShared::new(&config));
     let mut engine = Engine::new(shared.clone(), &config);
     shared.request_stinger(stinger);
