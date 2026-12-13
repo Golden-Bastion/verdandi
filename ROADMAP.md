@@ -20,6 +20,14 @@ Keep Verdandi explicitly game-audio-oriented while preserving application indepe
 
 The current procedural voices remain the baseline and fallback while the sample-based path is evaluated. Contemplative's established sound and the distorted Guitar voice should not be changed without an audible reason.
 
+## v0.10.0 release readiness
+
+The 0.10.0 feature scope is complete: PRs #48 and #49 are merged, their PR validation passed, and the Retro/Realistic procedural audition packs (including the new environmental ambience and weapon-swing profiles) were reviewed and accepted by the project owner. The package manifest and lockfile both identify Verdandi as 0.10.0, and the public dependency examples use the 0.10 line.
+
+The remaining SFZ roadmap items below are follow-up compatibility and instrument-quality work, not claims that the current SFZ subset is complete. The README and SFZ guide document the current WAV-only decoder and unsupported-opcode limitations. Do not advertise FLAC or full SFZ compatibility in this release.
+
+Release execution remains: create the `v0.10.0` tag and let the repository release workflow build artifacts, create the GitHub release, and publish the crate. Keep the changelog section marked Unreleased until that release is actually published.
+
 ## Milestones
 
 ### M1 — Inspect sample mappings and audition candidates
@@ -206,7 +214,7 @@ Status: **In progress**
 - [x] Validate sample rates, normalized parameters, and stereo buffer shape.
 - [x] Cover deterministic block rendering, finite-effect completion, output bounds, and parameter response with regression tests.
 - [x] Document finite-clip and continuous-stream integration.
-- [ ] Audition generated sounds at representative sample rates and tune their acoustic character.
+- [x] Audition generated sounds at representative sample rates and tune their acoustic character (owner listening review accepted for the current Retro/Realistic packs).
 - [x] Add material-specific breakage with deterministic, fixed-capacity fragment events and size/force/intensity controls.
 - [x] Add deterministic character movement sounds for jumps, landings, and falls with force and body-weight controls.
 - [x] Add deterministic weapon draw, sheathe, and reload handling sounds with material, weight, and speed controls.
@@ -223,9 +231,9 @@ Status: **In progress**
 - [x] Add shared deterministic acoustic synthesis primitives: multi-band filtering, transient envelopes, and damped modal resonators (PR #42).
 - [x] Add material-tuned friction, body resonance, and secondary-contact response for impacts, breakage, object interactions, tools, and mechanisms (PR #43).
 - [x] Add an opt-in environmental processor for distance attenuation, air/occlusion filtering, stereo early reflections, and damped feedback tails (PR #44).
-- [ ] Audition and tune the Realistic and environmental WAV packs; signal-level tests do not establish perceptual realism.
+- [x] Audition and tune the Realistic and environmental WAV packs; owner listening review accepted the current output. Signal-level tests alone do not establish perceptual realism.
 
-**Current boundary:** both sound sets render PCM outside the playback callback. Finite sounds can be wrapped in `AudioClip`; continuous output can be written to the existing bounded `StreamBuffer`. Retro remains intentionally stylized. Realistic adds material-specific cues and acoustic texture, while `EnvironmentalAcoustics` adds optional distance, occlusion, and early-reflection response to any procedural source. These remain bounded synthesis approximations rather than recordings, convolution reverb, or physically accurate simulations. Audition and tune the Realistic profiles before treating them as accepted production-quality assets.
+**Current boundary:** both sound sets render PCM outside the playback callback. Finite sounds can be wrapped in `AudioClip`; continuous output can be written to the existing bounded `StreamBuffer`. Retro remains intentionally stylized. Realistic adds material-specific cues and acoustic texture, while `EnvironmentalAcoustics` adds optional distance, occlusion, and early-reflection response to any procedural source. These remain bounded synthesis approximations rather than recordings, convolution reverb, or physically accurate simulations. The current Retro/Realistic and environmental audition packs have been reviewed and accepted; further tuning remains driven by future listening feedback.
 
 
 ## Game-audio direction
