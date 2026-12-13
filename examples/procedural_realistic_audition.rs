@@ -21,8 +21,10 @@ use verdandi::procedural::realistic::{
     MechanicalActionMaterial, ObjectInteractionConfig, ObjectInteractionGenerator,
     ObjectInteractionKind, ObjectInteractionMaterial, ProceduralGenerator, RainConfig,
     RainGenerator, ToolActionConfig, ToolActionGenerator, ToolActionKind, ToolActionMaterial,
+    EnvironmentalAmbienceConfig, EnvironmentalAmbienceGenerator, EnvironmentalAmbienceProfile,
     WeaponHandlingConfig, WeaponHandlingGenerator, WeaponHandlingKind, WeaponImpactConfig,
-    WeaponImpactGenerator, WeaponImpactKind, WindConfig, WindGenerator,
+    WeaponImpactGenerator, WeaponImpactKind, WeaponSwingConfig, WeaponSwingGenerator,
+    WeaponSwingProfile, WindConfig, WindGenerator,
 };
 
 const SAMPLE_RATE: u32 = 48_000;
@@ -535,6 +537,60 @@ fn run() -> Result<(), Box<dyn Error>> {
         &mut generator,
         Some(ambience_frames),
     )?;
+
+    // Additional continuous soundscapes use one persistent generator for the full render.
+    for (profile, name) in [
+        (EnvironmentalAmbienceProfile::Stream, "stream"),
+        (EnvironmentalAmbienceProfile::River, "river"),
+        (EnvironmentalAmbienceProfile::Waterfall, "waterfall"),
+        (EnvironmentalAmbienceProfile::Shoreline, "shoreline"),
+        (EnvironmentalAmbienceProfile::Hearth, "hearth"),
+        (EnvironmentalAmbienceProfile::Campfire, "campfire"),
+        (EnvironmentalAmbienceProfile::Cave, "cave"),
+        (EnvironmentalAmbienceProfile::Woodland, "woodland"),
+        (EnvironmentalAmbienceProfile::Meadow, "meadow"),
+        (EnvironmentalAmbienceProfile::Settlement, "settlement"),
+    ] {
+        let seed = next_seed(base_seed, &mut sample_index);
+        let config = EnvironmentalAmbienceConfig {
+            sample_rate: SAMPLE_RATE,
+            profile,
+            ..EnvironmentalAmbienceConfig::default()
+        };
+        let mut generator = EnvironmentalAmbienceGenerator::new(config, seed)?;
+        pack.write_sample(
+            "ambience",
+            &format!("{name}-5s"),
+            &format!("{profile:?} (five-second continuous render)"),
+            seed,
+            &mut generator,
+            Some(ambience_frames),
+        )?;
+    }
+
+    // Weapon swings are non-contact sounds; a connecting hit uses a separate impact generator.
+    for (profile, name) in [
+        (WeaponSwingProfile::FastSlash, "fast-slash"),
+        (WeaponSwingProfile::HeavySlash, "heavy-slash"),
+        (WeaponSwingProfile::Thrust, "thrust"),
+        (WeaponSwingProfile::BroadArc, "broad-arc"),
+    ] {
+        let seed = next_seed(base_seed, &mut sample_index);
+        let config = WeaponSwingConfig {
+            sample_rate: SAMPLE_RATE,
+            profile,
+            ..WeaponSwingConfig::default()
+        };
+        let mut generator = WeaponSwingGenerator::new(config, seed)?;
+        pack.write_sample(
+            "weapon-swings",
+            name,
+            &format!("{profile:?} (non-contact air displacement)"),
+            seed,
+            &mut generator,
+            None,
+        )?;
+    }
 
     let sample_count = pack.finish()?;
     println!(
