@@ -24,7 +24,7 @@ The default feature enables the Bevy 0.20 plugin:
 
 ~~~toml
 [dependencies]
-verdandi = "0.9"
+verdandi = "0.10"
 ~~~
 
 ~~~rust
